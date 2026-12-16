@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Najde autoloader: Composer (proxy i symlink v vendor/bin), závislost v projektu, samostatný checkout.
+$autoload = null;
+foreach ([
+	$GLOBALS['_composer_autoload_path'] ?? null,
+	__DIR__ . '/../../../autoload.php',
+	__DIR__ . '/../vendor/autoload.php',
+] as $candidate) {
+	// realpath: proxy z vendor/bin posílá cestu typu vendor/bin/../autoload.php
+	if (is_string($candidate) && is_file($candidate) && ($real = realpath($candidate)) !== false) {
+		$autoload = $real;
+		break;
+	}
+}
+
+if ($autoload === null) {
+	fwrite(STDERR, "vitals-status: nenalezen vendor/autoload.php, spusť composer install.\n");
+	exit(1);
+}
+
+require $autoload;
+
+/** @var list<string> $argv */
+exit(VitalsProbe\Cli::run($argv, dirname($autoload), STDOUT, STDERR));

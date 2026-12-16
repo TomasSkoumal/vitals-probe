@@ -1,0 +1,43 @@
+{
+	"name": "tomasskoumal/vitals-probe",
+	"description": "Zapíše stav PHP aplikace (verze PHP, rozšíření, nainstalované balíčky, revize, velikosti) do JSON souboru v log adresáři. Bez závislostí.",
+	"type": "library",
+	"license": "MIT",
+	"keywords": ["monitoring", "status", "composer", "nette"],
+	"require": {
+		"php": ">=8.1",
+		"ext-json": "*"
+	},
+	"require-dev": {
+		"nette/bootstrap": "^3.2",
+		"nette/di": "^3.2",
+		"nette/tester": "^2.5",
+		"phpstan/phpstan": "^2.1",
+		"symfony/console": "^5.4 || ^6.4 || ^7.0 || ^8.0"
+	},
+	"suggest": {
+		"nette/di": "Pro registraci příkazu vitals:status přes VitalsProbe\\Bridges\\NetteExtension",
+		"symfony/console": "Příkaz vitals:status pro Symfony / Nette (contributte/console) konzoli"
+	},
+	"autoload": {
+		"psr-4": {
+			"VitalsProbe\\": "src/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"VitalsProbe\\Tests\\": "tests/src/"
+		}
+	},
+	"bin": ["bin/vitals-status"],
+	"scripts": {
+		"phpstan": "phpstan analyse --no-progress --no-ansi --memory-limit=512M",
+		"tester": "tester tests/Cases -C --colors 0",
+		"test": ["@phpstan", "@tester"]
+	},
+	"config": {
+		"sort-packages": true,
+		"allow-plugins": false
+	},
+	"minimum-stability": "stable"
+}
