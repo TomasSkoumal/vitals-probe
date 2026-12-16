@@ -2,7 +2,7 @@
 
 Malý balíček bez závislostí (PHP ≥ 8.1, `ext-json`), který zapíše **stav PHP aplikace** do jednoho JSON souboru
 v log adresáři: verzi PHP a rozšíření, vybrané hodnoty `php.ini`, nainstalované composer balíčky, revizi nasazení
-a velikosti logů a tempu. Soubor si pak stáhne [Vitals](https://github.com/TomasSkoumal/vitals) spolu s logy.
+a velikosti logů a tempu. Soubor si pak stáhne Vitals spolu s logy.
 
 Ve výstupu **nejsou žádná tajemství** – nikdy proměnné prostředí, konfigurace, hesla ani cesty. Jen bílá listina
 položek z tabulky níže.
