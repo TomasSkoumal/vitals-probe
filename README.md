@@ -9,14 +9,13 @@ položek z tabulky níže.
 
 ## Instalace
 
-Balíček je zatím v privátním repozitáři, proto VCS repozitář a přístup přes GitHub token (SSH klíč nebo `COMPOSER_AUTH`):
+Balíček je veřejný a je na [Packagistu](https://packagist.org/packages/tomasskoumal/vitals-probe), stačí:
 
 ```bash
-composer config repositories.vitals-probe vcs https://github.com/TomasSkoumal/vitals-probe
-composer require tomasskoumal/vitals-probe:dev-main
+composer require tomasskoumal/vitals-probe
 ```
 
-Až bude repozitář veřejný (a na Packagistu), stačí `composer require tomasskoumal/vitals-probe` a řádek s repozitářem odpadne.
+Nepotřebuje VCS repozitář ani přístupový token. Je to běžná závislost (ne `--dev`), protože příkaz poběží i na produkci.
 
 ## Použití
 
@@ -44,7 +43,7 @@ Při úspěchu skript mlčí (aby cron nechodil e-mailem). Návratové kódy: `0
 ### Nette / Symfony konzole
 
 Příkaz `vitals:status` (stejné volby, `--stdout`, `--no-htaccess`) pro `symfony/console`, tedy i `contributte/console`.
-V Nette stačí rozšíření, které výchozí cesty vezme z parametrů aplikace (`rootDir`, `tempDir`, `wwwDir`, `vendorDir`):
+V Nette stačí rozšíření, které výchozí cesty vezme z parametrů aplikace (`rootDir`, `tempDir`, `vendorDir`):
 
 ```neon
 extensions:
@@ -52,7 +51,14 @@ extensions:
 
 vitals:
 	logDir: %appDir%/../private/log   # nepovinné, výchozí <rootDir>/log
+	wwwDir: %rootDir%/public          # nepovinné, výchozí <rootDir>/www
 ```
+
+**Document root (`wwwDir`).** Nette parametr `%wwwDir%` se v konzoli **nepoužívá**: tam je to adresář spouštěného skriptu
+(typicky `bin/`), takže by kontrola, že log adresář není veřejný, nic nekontrolovala. Document root je proto volba `wwwDir`
+z konfigurace rozšíření; bez ní se použije `<rootDir>/www`, pokud existuje. Když neexistuje ani to, příkaz stav zapíše,
+ale na chybový výstup vypíše varování, že kontrolu nelze provést. Má-li aplikace jiný document root než `www`,
+nastav `wwwDir` v konfiguraci (a nepoužívej tam `%wwwDir%`).
 
 ```bash
 php bin/console vitals:status
@@ -83,7 +89,7 @@ Do `REVISION` zapiš při deployi hash nebo tag, například `git rev-parse --sh
 
 Vitals soubor stahuje přes FTP/SFTP, web ho vydávat nesmí. Balíček to hlídá, ale spoléhej na adresář **mimo document root**:
 
-1. Se `--www-dir` (nebo v Nette automaticky z `wwwDir`) se **zápis odmítne**, když log adresář leží v document rootu
+1. Se `--www-dir` (v Nette z `wwwDir` v konfiguraci rozšíření, jinak z `<rootDir>/www`) se **zápis odmítne**, když log adresář leží v document rootu
    (symlinky a `..` se rozpustí, test je na skutečné cestě).
 2. Do log adresáře se vytvoří `.htaccess` s `Require all denied` (Apache; pro Apache 2.2 `Deny from all`),
    **jen když ještě neexistuje** – existující soubor se nikdy nepřepíše. Nginx `.htaccess` nečte, tam je nutné adresář držet mimo web.
@@ -130,7 +136,7 @@ tests/matrix.sh 8.1    # jen vybraná verze
 ```
 
 `tests/matrix.sh` pro každou verzi sestaví image `php:<verze>-cli` s Composerem, nainstaluje závislosti čistě pro danou verzi,
-pustí `composer test` a nakonec balíček nainstaluje do prázdného projektu a spustí `vendor/bin/vitals-status`
+pustí `composer test` (včetně testů přes skutečný konzolový skript v `bin/`) a nakonec balíček nainstaluje do prázdného projektu a spustí `vendor/bin/vitals-status`
 (ověří se tak i spuštění přes proxy skript v `vendor/bin`). Stejnou matici pouští GitHub Actions (`.github/workflows/tests.yml`).
 
 ## Licence

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace VitalsProbe\Bridges;
 
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use VitalsProbe\Config;
 use VitalsProbe\Probe;
@@ -25,10 +27,12 @@ final class StatusCommand extends Command
 
 	/**
 	 * @param array<string, string|null> $defaults výchozí cesty (klíče z {@see Config::PathOptions}), volby příkazu je přebijí
+	 * @param bool $guessWwwDir bez `www-dir` použít `<projekt>/www`, když existuje, jinak vypsat varování (kontrola log adresáře by se přeskočila)
 	 */
 	public function __construct(
 		private readonly string $projectDir,
 		private readonly array $defaults = [],
+		private readonly bool $guessWwwDir = false,
 	) {
 		parent::__construct(self::Name);
 	}
@@ -56,6 +60,15 @@ final class StatusCommand extends Command
 		}
 		$options['htaccess'] = $input->getOption('no-htaccess') !== true;
 
+		if ($this->guessWwwDir && ($options['www-dir'] ?? '') === '') {
+			if (is_dir($this->projectDir . '/www')) {
+				$options['www-dir'] = 'www';
+			} else {
+				$this->warn($output, 'document root není znám (v konzoli ukazuje wwwDir na adresář skriptu a <projekt>/www neexistuje),'
+					. ' proto se neověří, že log adresář není veřejný. Nastav v konfiguraci vitals: wwwDir nebo zadej --www-dir.');
+			}
+		}
+
 		try {
 			$config = Config::fromOptions($this->projectDir, $options);
 			$status = (new Probe($config))->collect();
@@ -69,8 +82,15 @@ final class StatusCommand extends Command
 			$output->writeln("Zapsáno: $path", OutputInterface::VERBOSITY_VERBOSE);
 			return Command::SUCCESS;
 		} catch (ProbeException $e) {
-			$output->writeln('<error>' . \Symfony\Component\Console\Formatter\OutputFormatter::escape($e->getMessage()) . '</error>');
+			$output->writeln('<error>' . OutputFormatter::escape($e->getMessage()) . '</error>');
 			return $e->getCode() === ProbeException::Refused ? 2 : Command::FAILURE;
 		}
+	}
+
+
+	private function warn(OutputInterface $output, string $message): void
+	{
+		$target = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+		$target->writeln('<comment>Varování: ' . OutputFormatter::escape($message) . '</comment>');
 	}
 }

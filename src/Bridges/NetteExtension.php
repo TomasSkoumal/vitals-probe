@@ -18,7 +18,10 @@ use Nette\Schema\Schema;
  *     vitals:
  *         logDir: %appDir%/../private/log   # nepovinné, výchozí %rootDir%/log
  *
- * Výchozí cesty se berou z parametrů Nette (rootDir, tempDir, wwwDir, vendorDir). Je to volitelný můstek:
+ * Výchozí cesty se berou z parametrů Nette (rootDir, tempDir, vendorDir). Parametr `wwwDir` se **nepoužívá**: Nette ho
+ * v konzoli nastaví na adresář spouštěného skriptu (typicky `bin/`), takže by kontrola document rootu nic nekontrolovala.
+ * Document root je `wwwDir` z konfigurace rozšíření, jinak `<rootDir>/www`, když existuje, jinak se vypíše varování.
+ * Je to volitelný můstek:
  * třída se načte jen když ji konfigurace uvede, balíček na Nette ani Symfony nezávisí.
  */
 final class NetteExtension extends CompilerExtension
@@ -47,14 +50,14 @@ final class NetteExtension extends CompilerExtension
 		$defaults = [
 			'log-dir' => $config->logDir,
 			'temp-dir' => $config->tempDir ?? $params['tempDir'] ?? null,
-			'www-dir' => $config->wwwDir ?? $params['wwwDir'] ?? null,
+			'www-dir' => $config->wwwDir,
 			'vendor-dir' => $config->vendorDir ?? $params['vendorDir'] ?? null,
 			'revision-file' => $config->revisionFile,
 		];
 
 		$this->getContainerBuilder()
 			->addDefinition($this->prefix('command'))
-			->setFactory(StatusCommand::class, [$projectDir, array_filter($defaults, 'is_string')])
+			->setFactory(StatusCommand::class, [$projectDir, array_filter($defaults, 'is_string'), true])
 			->addTag('console.command', StatusCommand::Name);
 	}
 }

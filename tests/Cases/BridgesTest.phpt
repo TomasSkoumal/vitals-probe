@@ -18,7 +18,7 @@ function createContainer(string $project, array $config = []): Nette\DI\Containe
 	$configurator->setTempDirectory(TestDir::create());
 	$configurator->addStaticParameters([
 		'appDir' => $project . '/app',
-		'wwwDir' => $project . '/www',
+		'wwwDir' => $project . '/bin', // v konzoli je to adresář skriptu, ne document root
 		'rootDir' => $project,
 		'vendorDir' => $project . '/vendor',
 	]);
@@ -76,9 +76,15 @@ test('Nette rozšíření: výchozí cesty z parametrů, příkaz má tag consol
 	Assert::same('vitals:status', $command->getName());
 	Assert::same(['vitals.command' => 'vitals:status'], $container->findByTag('console.command'));
 
-	// www-dir se bere z parametru wwwDir, takže log v něm se odmítne
+	// parametr wwwDir (v konzoli bin/) se nepoužije, document root je <rootDir>/www, takže log v něm se odmítne
 	$tester = new CommandTester($command);
 	Assert::same(2, $tester->execute(['--log-dir' => 'www']));
+	Assert::contains('document rootu', $tester->getDisplay());
+	Assert::false(file_exists($project . '/www/vitals-status.json'));
+
+	// log v adresáři z parametru wwwDir (bin/) je v pořádku
+	Assert::same(0, $tester->execute(['--log-dir' => 'bin']));
+	Assert::true(is_file($project . '/bin/vitals-status.json'));
 
 	Assert::same(0, $tester->execute([]));
 	Assert::true(is_file($project . '/log/vitals-status.json'));
@@ -92,4 +98,36 @@ test('Nette rozšíření: logDir z konfigurace', function () {
 	Assert::same(0, (new CommandTester($container->getByType(StatusCommand::class)))->execute([]));
 
 	Assert::true(is_file($project . '/private/log/vitals-status.json'));
+});
+
+
+test('Nette rozšíření: wwwDir z konfigurace přebije výchozí <rootDir>/www', function () {
+	$project = TestDir::project();
+	mkdir($project . '/public');
+	$container = createContainer($project, ['wwwDir' => $project . '/public']);
+	$tester = new CommandTester($container->getByType(StatusCommand::class));
+
+	Assert::same(2, $tester->execute(['--log-dir' => 'public/log']));
+	Assert::same(0, $tester->execute(['--log-dir' => 'www/log']));
+});
+
+
+test('Nette rozšíření: bez <rootDir>/www a bez wwwDir zapíše stav a vypíše varování', function () {
+	$project = TestDir::project();
+	TestDir::remove($project . '/www');
+	$container = createContainer($project);
+	$tester = new CommandTester($container->getByType(StatusCommand::class));
+
+	Assert::same(0, $tester->execute([]));
+	Assert::contains('Varování: document root není znám', $tester->getDisplay());
+	Assert::true(is_file($project . '/log/vitals-status.json'));
+});
+
+
+test('Symfony příkaz bez Nette nic neodhaduje a nevaruje', function () {
+	$project = TestDir::project();
+	$tester = new CommandTester(new StatusCommand($project));
+
+	Assert::same(0, $tester->execute(['--log-dir' => 'www/log']));
+	Assert::notContains('Varování', $tester->getDisplay());
 });
